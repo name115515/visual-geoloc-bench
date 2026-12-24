@@ -1,0 +1,18 @@
+# dsh-geoloc bundle layer (standalone — zero hardcoded machine paths).
+#
+# Install into a DSH profile with:
+#   dsh plugin --profile desktop add file:<path-to>/plugins/dsh-geoloc
+#   dsh plugin --profile headless add file:<path-to>/plugins/dsh-geoloc
+#
+# Optional overrides in the profile's own `cordis.patch.yml`:
+#   - id: geoloc
+#     config:
+#       pythonPath: ""        # optional; auto-bootstraps managed venv when empty
+#       locatorRoot: ""       # optional; defaults to embedded ./python core
+#       dataDir: ""           # optional; defaults to ~/.dsh-geoloc
+#       defaultUseExif: true
+#       defaultMode: auto
+#       enableL3: true
+- insert:
+    - id: geoloc
+      name: dsh-geoloc

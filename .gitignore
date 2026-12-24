@@ -10,3 +10,7 @@ sample.jpg
 ZHIHU_ARTICLE.md
 REPORT.md
 torchinductor_*/
+node_modules/
+*.egg-info/
+dist/
+build/
