@@ -119,6 +119,7 @@ python evaluate.py results/tool_m2_local_raw.jsonl
 
 ## 隐私、数据来源与伦理声明
 
+- 本项目源代码与插件基于 [MIT License](./LICENSE) 开源（外部 Wikimedia Commons 图片遵循各自 Creative Commons 许可协议）。
 - `dataset/manifest.csv` 引用的图片来自 Wikimedia Commons，遵循各自 Creative Commons 许可协议；仓库不分发原始图片。
 - 本工具**默认仅绑定本机 `127.0.0.1`**，严格用于科研评测、公开数据集、地标建筑与用户已授权图片分析。
 - **严禁**将本工具用于追踪个人行踪、曝光私人住宅或定位非公开/受保护设施。
