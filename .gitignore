@@ -1,0 +1,12 @@
+.venv/
+.hf_cache/
+__pycache__/
+*.pyc
+.env
+results/
+dataset/images/
+try5/
+sample.jpg
+ZHIHU_ARTICLE.md
+REPORT.md
+torchinductor_*/
