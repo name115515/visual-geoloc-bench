@@ -2,7 +2,19 @@
 
 Standalone DeepSeek Harness (DSH) native Cordis plugin exposing **8 visual geo-localization tools** with an embedded `python/geoloc_tool` core and zero hardcoded paths.
 
-## Standalone Install
+## Online Install (Recommended)
+
+Install directly from GitHub Release (no need to clone the repository):
+
+```powershell
+# Desktop profile
+dsh plugin --profile desktop add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+
+# Headless CLI profile
+dsh plugin --profile headless add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+```
+
+### Alternative: Local Standalone Install
 
 ```powershell
 # Desktop profile

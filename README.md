@@ -81,7 +81,16 @@ python -m geoloc_tool.web_app
 
 将 `plugins/antigravity/geoloc-tool/` **单独**复制到 `%USERPROFILE%\.gemini\config\plugins\geoloc-tool\`（无需修改任何路径，也无需克隆整仓库）。首次启动时 `scripts/launcher.mjs` 会自动在 `${PLUGIN_DATA}/venv` 下创建轻量虚拟环境并安装核心依赖（`Pillow`、`numpy`、`requests`）。
 
-### 4. DeepSeek Harness (DSH) 独立插件
+### 4. DeepSeek Harness (DSH) 独立插件（支持在线一键安装）
+
+**在线安装（推荐，无需克隆仓库）：**
+
+```powershell
+dsh plugin --profile desktop add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+dsh plugin --profile headless add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+```
+
+**本地目录安装：**
 
 ```powershell
 dsh plugin --profile desktop add file:<repo_path>/plugins/dsh-geoloc

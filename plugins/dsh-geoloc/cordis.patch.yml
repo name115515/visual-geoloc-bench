@@ -1,6 +1,10 @@
 # dsh-geoloc bundle layer (standalone — zero hardcoded machine paths).
 #
-# Install into a DSH profile with:
+# Install online (recommended, no repo clone required):
+#   dsh plugin --profile desktop add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+#   dsh plugin --profile headless add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+#
+# Or install locally from disk:
 #   dsh plugin --profile desktop add file:<path-to>/plugins/dsh-geoloc
 #   dsh plugin --profile headless add file:<path-to>/plugins/dsh-geoloc
 #
