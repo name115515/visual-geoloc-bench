@@ -1,9 +1,15 @@
 /**
- * Standalone DSH plugin smoke test: validates manifest, embedded python core,
- * cordis.patch.yml, runtime resolution, and live MCP stdio bridge round-trip.
+ * Self-contained live smoke test for the standalone DSH plugin.
+ *
+ * It creates its own no-EXIF PNG fixture and an isolated data directory, so
+ * it never reads `dataset/images` or a repository-local `.venv`.
+ * The first run bootstraps a managed venv and therefore needs Python 3.10+
+ * and network access to PyPI, unless GEOLOC_PYTHON points at a provisioned
+ * interpreter. Set GEOLOC_TEST_DATA_DIR to reuse a data directory across runs.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PythonMcpBridge } from '../lib/bridge.js';
@@ -11,61 +17,94 @@ import { resolveLocatorRoot } from '../lib/runtime.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(__dirname, '..');
-const locatorRoot = path.resolve(pkgRoot, '../..');
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-geoloc-smoke-'));
+const externalDataDir = (process.env.GEOLOC_TEST_DATA_DIR || '').trim();
+const dataDir = externalDataDir ? path.resolve(externalDataDir) : path.join(tempRoot, 'data');
+let bridge;
 
-// 1. Validate DSH bundle manifest, embedded core, and patch file
-const pkg = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
-assert.equal(pkg.name, 'dsh-geoloc');
-assert.equal(pkg.version, '0.3.0');
-assert.equal(pkg.type, 'module');
-assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml');
-assert.ok(pkg.files.includes('python'), 'package.json files must include embedded python core');
-
-const resolvedRoot = resolveLocatorRoot('', pkgRoot);
-assert.equal(
-    path.resolve(resolvedRoot),
-    path.join(pkgRoot, 'python'),
-    'resolveLocatorRoot should default to embedded ./python core',
-);
-assert.ok(fs.existsSync(path.join(resolvedRoot, 'geoloc_tool', 'mcp_server.py')));
-
-const patchText = fs.readFileSync(path.join(pkgRoot, 'cordis.patch.yml'), 'utf8');
-assert.match(patchText, /id:\s*geoloc/);
-assert.match(patchText, /name:\s*dsh-geoloc/);
-console.log('[OK] standalone manifest, embedded python core & cordis.patch.yml validated');
-
-// 2. Test live PythonMcpBridge with zero explicit paths
-const bridge = new PythonMcpBridge({ defaultTimeoutMs: 30_000 });
 try {
+    // 1. Validate the standalone bundle and embedded core.
+    const pkg = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
+    assert.equal(pkg.name, 'dsh-geoloc');
+    assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml');
+    assert.ok(pkg.files.includes('python'));
+    const resolvedRoot = resolveLocatorRoot('', pkgRoot);
+    assert.equal(resolvedRoot, path.join(pkgRoot, 'python'));
+    assert.ok(fs.existsSync(path.join(resolvedRoot, 'geoloc_tool', 'mcp_server.py')));
+
+    const patchText = fs.readFileSync(path.join(pkgRoot, 'cordis.patch.yml'), 'utf8');
+    assert.match(patchText, /id:\s*geoloc/);
+    assert.match(patchText, /name:\s*dsh-geoloc/);
+    console.log('[OK] manifest, embedded Python core, and cordis.patch.yml validated');
+
+    // 2. Create a tiny valid PNG without EXIF/GPS; no repository fixtures needed.
+    const imagePath = path.join(tempRoot, 'no-exif.png');
+    fs.writeFileSync(
+        imagePath,
+        Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64',
+        ),
+    );
+
+    // 3. Start the embedded MCP server through the same bridge used by the plugin.
+    bridge = new PythonMcpBridge({ dataDir, defaultTimeoutMs: 30_000 });
     const status = await bridge.callTool('geoloc_runtime_status', {});
-    assert.equal(status.version, '0.3.0');
+    assert.equal(typeof status.version, 'string');
     assert.deepEqual(status.modes, ['auto', 'local', 'vlm', 'hybrid']);
+    assert.equal(typeof status.geoclip_available, 'boolean');
+    assert.equal(typeof status.ocr_available, 'boolean');
+    assert.equal(typeof status.vlm_configured, 'boolean');
+    assert.ok(path.isAbsolute(status.cache_dir));
+    assert.ok(path.isAbsolute(status.hf_home));
+    if (!process.env.GEOLOC_PYTHON && !process.env.GEOLOC_CACHE_DIR && !process.env.HF_HOME) {
+        assert.equal(path.resolve(status.python), path.resolve(
+            process.platform === 'win32'
+                ? path.join(dataDir, 'venv', 'Scripts', 'python.exe')
+                : path.join(dataDir, 'venv', 'bin', 'python'),
+        ));
+        assert.equal(path.resolve(status.cache_dir), path.join(dataDir, 'cache'));
+        assert.equal(path.resolve(status.hf_home), path.join(dataDir, 'hf_cache'));
+    }
     console.log('[OK] geoloc_runtime_status:', JSON.stringify({
         version: status.version,
+        python: status.python,
         geoclip_available: status.geoclip_available,
         ocr_available: status.ocr_available,
         modes: status.modes,
     }));
 
-    const sampleImg = path.join(locatorRoot, 'dataset', 'images', 'img_030.jpg');
-    const info = await bridge.callTool('geoloc_exif_inspect', { image_path: sampleImg });
-    assert.equal(typeof info.has_exif, 'boolean');
-    assert.equal(typeof info.has_gps, 'boolean');
+    const info = await bridge.callTool('geoloc_exif_inspect', { image_path: imagePath });
     assert.equal(info.has_gps, false);
-    console.log('[OK] geoloc_exif_inspect:', JSON.stringify(info));
+    assert.equal(typeof info.has_exif, 'boolean');
+    console.log('[OK] geoloc_exif_inspect on generated no-EXIF PNG:', JSON.stringify(info));
 
-    // Error handling must surface cleanly without killing the server
+    // 4. A tool-level error must surface cleanly and leave the server reusable.
     await assert.rejects(
         () => bridge.callTool('geoloc_exif_inspect', { image_path: 'does_not_exist_123.jpg' }),
         /找不到图片文件/,
     );
-    console.log('[OK] PythonMcpBridge error handling verified');
+    console.log('[OK] MCP tool error handling verified');
 
-    const info2 = await bridge.callTool('geoloc_exif_inspect', { image_path: sampleImg });
+    const info2 = await bridge.callTool('geoloc_exif_inspect', { image_path: imagePath });
     assert.equal(info2.has_gps, false);
-    console.log('[OK] persistent MCP server survived error cleanly');
+    console.log('[OK] persistent MCP server survived a tool error');
+
+    // 5. A pre-aborted call must not send work to the server.
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(
+        () => bridge.callTool('geoloc_runtime_status', {}, { signal: controller.signal }),
+        /aborted/,
+    );
+    const afterAbort = await bridge.callTool('geoloc_runtime_status', {});
+    assert.equal(typeof afterAbort.version, 'string');
+    console.log('[OK] cancellation path leaves the bridge usable');
 } finally {
-    bridge.close();
+    bridge?.close();
+    // Give the MCP server a moment to observe stdin EOF before removing temp files.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
-console.log('ALL DSH PLUGIN SMOKE TESTS PASSED');
+console.log('ALL DSH GEOLOC SMOKE TESTS PASSED');

@@ -83,21 +83,34 @@ python -m geoloc_tool.web_app
 
 ### 4. DeepSeek Harness (DSH) 独立插件（支持在线一键安装）
 
-**在线安装（推荐，无需克隆仓库）：**
+插件包 `plugins/dsh-geoloc/` v0.4.0 自带 Python 内核、本地化标题/描述与图标，不需要克隆仓库或复用仓库 `.venv`。要求 DSH `^0.3.0-rc.3`、Node.js 22+，首次调用需要系统 Python 3.10+ 与 PyPI 网络以在 `~/.dsh-geoloc/venv` 自举轻量环境。
+
+**在线安装（v0.4.0 Release 发布后可用，无需克隆仓库）：**
 
 ```powershell
-dsh plugin --profile desktop add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
-dsh plugin --profile headless add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.3.0/dsh-geoloc-0.3.0.tgz
+dsh plugin --profile desktop add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.4.0/dsh-geoloc-0.4.0.tgz
+dsh plugin --profile headless add https://github.com/name115515/visual-geoloc-bench/releases/download/v0.4.0/dsh-geoloc-0.4.0.tgz
 ```
 
-**本地目录安装：**
+> 现有 `v0.3.0` Release 是早期构建，仍包含仓库本地 `.venv` 回退和依赖 `dataset/images` 的冒烟测试。在 `v0.4.0` Release 创建前，请使用下面的本地 tarball 安装。
+
+**本地 tarball 安装（推荐，真正单文件独立部署）：**
+
+```powershell
+cd plugins/dsh-geoloc
+npm pack --pack-destination ../../dist
+dsh plugin --profile desktop add file:<绝对路径>/dist/dsh-geoloc-0.4.0.tgz
+dsh plugin --profile headless add file:<绝对路径>/dist/dsh-geoloc-0.4.0.tgz
+```
+
+**本地目录安装（开发调试用）：**
 
 ```powershell
 dsh plugin --profile desktop add file:<repo_path>/plugins/dsh-geoloc
 dsh plugin --profile headless add file:<repo_path>/plugins/dsh-geoloc
 ```
 
-插件内置 `python/geoloc_tool/` 内核，默认零配置自动解析或自举 `~/.dsh-geoloc/venv`。修改 `geoloc_tool/` 源码后运行 `python scripts/sync_plugins.py` 即可同步到两个独立插件包。
+插件内置 `python/geoloc_tool/` 内核，默认零配置自动解析或自举 `~/.dsh-geoloc/venv`，并严格校验显式 `pythonPath` / `locatorRoot`，不再回退到父目录或仓库 `.venv`。修改 `geoloc_tool/` 源码后运行 `python scripts/sync_plugins.py` 即可同步到两个独立插件包。完整配置、独立运行行为与排障见 [`plugins/dsh-geoloc/README.md`](plugins/dsh-geoloc/README.md)。
 
 ## 可选环境变量
 
@@ -114,9 +127,13 @@ dsh plugin --profile headless add file:<repo_path>/plugins/dsh-geoloc
 # 运行全部单元测试（无需 GPU、无需联网）
 python -m unittest tests/test_m1_core.py tests/test_m2_pipeline.py tests/test_m3_mcp_server.py tests/test_m4_web.py -v
 
-# DSH 插件冒烟测试
+# DSH 插件测试（runtime.test 无需网络；smoke 自生成测试图并隔离自举 venv）
+node --check plugins/dsh-geoloc/lib/runtime.js
+node --check plugins/dsh-geoloc/lib/bridge.js
 node --check plugins/dsh-geoloc/lib/index.js
+node plugins/dsh-geoloc/test/runtime.test.mjs
 node plugins/dsh-geoloc/test/smoke.mjs
+npm pack ./plugins/dsh-geoloc --dry-run
 
 # 基准评测（需先按 dataset/manifest.csv 准备零 EXIF 图片到 dataset/images/）
 python strip_exif.py <raw_images_dir> dataset/images

@@ -27,10 +27,10 @@ export const Config = Schema.object({
         .description('Optional explicit Python path. Leave empty to auto-discover or bootstrap a managed venv under dataDir.'),
     locatorRoot: Schema.string()
         .default('')
-        .description('Optional path containing geoloc_tool. Leave empty to use the plugin embedded ./python core.'),
+        .description('Optional path containing geoloc_tool. Leave empty to use the plugin-embedded ./python core. Must contain geoloc_tool/mcp_server.py when set.'),
     dataDir: Schema.string()
         .default('')
-        .description('Optional directory for managed venv, satellite tile cache, and HF cache (default ~/.dsh-geoloc).'),
+        .description('Optional directory for the managed venv, satellite tile cache, and HF cache. Supports ~ and relative paths (default ~/.dsh-geoloc).'),
     defaultUseExif: live(
         Schema.boolean()
             .default(true)
@@ -58,13 +58,18 @@ export const Config = Schema.object({
 });
 
 function plainConfig(config) {
-    const out = { ...config };
+    const out = { ...(config || {}) };
     for (const field of SETTINGS_FIELDS) {
         const value = out[field];
         if (typeof value === 'object' && value !== null && !Array.isArray(value) && typeof value.get === 'function') {
             out[field] = value.get();
         }
     }
+    if (!['auto', 'local', 'vlm', 'hybrid'].includes(out.defaultMode)) out.defaultMode = 'auto';
+    if (typeof out.defaultUseExif !== 'boolean') out.defaultUseExif = true;
+    if (typeof out.enableL3 !== 'boolean') out.enableL3 = true;
+    const timeout = Number(out.toolTimeoutMs);
+    out.toolTimeoutMs = Number.isFinite(timeout) && timeout > 0 ? timeout : 180_000;
     return out;
 }
 
@@ -98,16 +103,14 @@ export function apply(ctx, config) {
         defaultTimeoutMs: resolved.toolTimeoutMs,
     });
 
-    if (typeof ctx.on === 'function') {
-        ctx.on('dispose', () => bridge.close());
-    }
+    if (typeof ctx.on === 'function') ctx.on('dispose', () => bridge.close());
 
     const call = (toolName, args, exec) =>
         bridge.callTool(toolName, args, { signal: exec?.signal, timeoutMs: resolved.toolTimeoutMs });
 
     ctx.tools.register(defineTool({
         name: 'geoloc_runtime_status',
-        description: 'Inspect available local engines (GeoCLIP/RapidOCR), configured API keys (booleans only), cache directories, and optional local install command.',
+        description: 'Inspect available local engines (GeoCLIP/RapidOCR), configured API keys (booleans only), managed Python runtime and cache directories, and the optional local-engine install command.',
         parameters: {},
         output: { schema: ANY_JSON_SCHEMA, render: renderJson },
         timeoutMs: 30_000,
